@@ -1,0 +1,152 @@
+---
+title: "Dashboard de Población Mundial."
+author: "Mariana J"
+format:
+  dashboard:
+    orientation: rows
+lang: es
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+library(tidyverse)
+library(sf)
+library(leaflet)
+library(plotly)
+library(DT)
+library(rnaturalearth)
+library(bslib)
+```
+
+```{r}
+paises <- ne_countries(
+  scale = "medium",
+  returnclass = "sf"
+)
+```
+
+```{r}
+top20 <- paises |>
+  filter(pop_est > 10000000) |>
+  arrange(desc(pop_est)) |>
+  select(name, continent, pop_est)
+```
+
+
+## Indicadores
+
+### Países
+
+```{r}
+bslib::value_box (
+  title = "Total de países",
+  value = nrow(paises),
+  showcase = bsicons::bs_icon("globe"))
+```
+
+### Población mundial
+
+```{r}
+bslib::value_box(
+  title = "Población estimada",
+  value = scales::comma(sum(paises$pop_est, na.rm = TRUE))
+)
+```
+### País más poblado
+```{r}
+bslib::value_box(
+  title = "Mayor población",
+  value = paises$name[which.max(paises$pop_est)]
+)
+```
+## Mapa interactivo
+
+```{r}
+pal <- colorNumeric(
+  "YlOrRd",
+  paises$pop_est
+)
+
+leaflet(paises) |>
+  addProviderTiles("CartoDB.Positron") |>
+  addPolygons(
+    fillColor = ~pal(pop_est),
+    fillOpacity = 0.8,
+    color = "white",
+    weight = 1,
+    popup = ~paste(
+      "<b>", name, "</b><br>",
+      "Población: ", scales::comma(pop_est)
+    )
+  ) |>
+  addLegend(
+    pal = pal,
+    values = ~pop_est,
+    title = "Población"
+  )
+```
+
+## Gráficos
+
+```{r}
+g1 <- paises |>
+  st_drop_geometry() |>
+  slice_max(pop_est, n = 10) |>
+  ggplot(
+    aes(
+      x = reorder(name, pop_est),
+      y = pop_est,
+      fill = continent
+    )
+  ) +
+  geom_col() +
+  coord_flip() +
+  labs(
+    title = "10 países más poblados",
+    x = "País",
+    y = "Población"
+  )
+
+ggplotly(g1)
+```
+
+```{r}
+continentes <- paises |>
+  st_drop_geometry() |>
+  group_by(continent) |>
+  summarise(
+    poblacion = sum(pop_est, na.rm = TRUE)
+  )
+
+g2 <- ggplot(
+  continentes,
+  aes(
+    x = continent,
+    y = poblacion,
+    fill = continent
+  )
+) +
+  geom_col() +
+  labs(
+    title = "Población por continente",
+    x = "Continente",
+    y = "Población"
+  )
+
+ggplotly(g2)
+```
+## Tabla interactiva
+
+```{r}
+datatable(
+  top20,
+  options = list(
+    pageLength = 10
+  )
+)
+```
+
+
+
